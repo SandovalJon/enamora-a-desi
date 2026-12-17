@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1026">
+<title>Enamora a Desi 🩷</title>
+<style>
+  :root{
+    --rosa:#ff5fa2; --magenta:#c93a86; --cian:#45e3e0; --lima:#b8e62e;
+    --fondo:#1b1026; --panel:rgba(24,12,36,.88); --texto:#fff5fa; --suave:#e8cfe0;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; min-height:100%; background:var(--fondo); color:var(--texto);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  body{display:flex; justify-content:center}
+  #juego{position:relative; width:100%; max-width:520px; min-height:100dvh;
+    display:flex; flex-direction:column; overflow:hidden; background:#2a173d}
+  /* Imagen grande */
+  #escena{position:relative; flex:1 1 auto; min-height:42dvh}
+  #foto{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+    object-position:center top; display:block; transition:opacity .25s ease}
+  #escena::after{content:""; position:absolute; inset:auto 0 0 0; height:90px;
+    background:linear-gradient(to bottom, transparent, rgba(27,16,38,.92)); pointer-events:none}
+  /* Medidor */
+  #hud{position:absolute; top:calc(env(safe-area-inset-top,0px) + 12px); left:12px; right:12px;
+    z-index:3; display:flex; align-items:center; gap:10px;
+    background:rgba(20,9,30,.72); border:1px solid rgba(255,255,255,.18);
+    border-radius:999px; padding:8px 14px; backdrop-filter:blur(6px)}
+  #hud .corazon{font-size:20px; line-height:1}
+  #barra{flex:1; height:12px; border-radius:999px; background:rgba(255,255,255,.18); overflow:hidden}
+  #relleno{height:100%; width:0%; border-radius:999px;
+    background:linear-gradient(90deg,var(--cian),var(--rosa),var(--lima)); transition:width .5s ease}
+  #puntos{font-weight:800; font-size:14px; white-space:nowrap}
+  #paso{font-size:12px; color:var(--suave); white-space:nowrap}
+  /* Panel de diálogo */
+  #panel{position:relative; z-index:2; background:var(--panel);
+    border-top:2px solid rgba(255,95,162,.55);
+    padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 18px)}
+  #nombre{display:inline-block; font-weight:900; letter-spacing:.04em; font-size:13px;
+    color:#1b1026; background:linear-gradient(90deg,var(--rosa),var(--cian));
+    padding:4px 12px; border-radius:999px; margin-bottom:8px}
+  #titulo{margin:0 0 6px; font-size:28px; line-height:1.1}
+  #titulo:empty{display:none}
+  #texto{margin:0; font-size:18px; line-height:1.5; min-height:54px}
+  #opciones{display:flex; flex-direction:column; gap:10px; margin-top:16px}
+  button{appearance:none; border:0; cursor:pointer; font:inherit; text-align:left;
+    width:100%; min-height:58px; padding:14px 16px; border-radius:16px;
+    font-size:17px; font-weight:650; line-height:1.3; color:var(--texto);
+    background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.22)}
+  button:hover,button:focus-visible{background:rgba(255,95,162,.22); border-color:var(--rosa); outline:none}
+  button:active{transform:scale(.99)}
+  button.principal{text-align:center; font-weight:900; font-size:18px; color:#fff;
+    background:linear-gradient(90deg,var(--magenta),var(--rosa)); border-color:transparent;
+    box-shadow:0 8px 24px rgba(255,95,162,.35)}
+  .nota{font-size:13px; color:var(--suave); margin:12px 2px 0; text-align:center}
+  @media (min-width:700px){
+    #juego{min-height:100dvh; box-shadow:0 0 60px rgba(0,0,0,.6)}
+    #texto{font-size:19px}
+  }
+</style>
+</head>
+<body>
+<main id="juego" aria-live="polite">
+  <section id="escena">
+    <img id="foto" src="img/encuentro.jpg" alt="Desi">
+    <div id="hud" aria-label="Medidor de afinidad">
+      <span class="corazon">🩷</span>
+      <div id="barra"><div id="relleno"></div></div>
+      <span id="puntos">0/16</span>
+      <span id="paso"></span>
+    </div>
+  </section>
+  <section id="panel">
+    <span id="nombre">DESI</span>
+    <h1 id="titulo"></h1>
+    <p id="texto"></p>
+    <div id="opciones"></div>
+    <p class="nota" id="nota"></p>
+  </section>
+</main>
+
+<script>
+"use strict";
+const IMG = {
+  encuentro: "img/encuentro.jpg",
+  sonrisa:   "img/sonrisa.jpg",
+  risa:      "img/risa.jpg",
+  seria:     "img/seria.jpg",
+  sonrojada: "img/sonrojada.jpg",
+  final:     "img/final.jpg"
+};
+const MAX = 16;
+
+/* 8 decisiones, 3 opciones cada una. Puntos por opción: 2, 1 o 0. */
+const ESCENAS = [
+{
+  img: IMG.encuentro,
+  texto: "Entro a un café en Monterrey y ahí está Desi, 26 años, pelo magenta y ojos cian, esperándome con una ceja levantada. «Llegaste, amor. A ver, sorpréndeme: ¿con qué vas a empezar?»",
+  opciones: [
+    {t:"«Con la verdad: traía nervios, pero verte me los quitó.»", p:2, img:IMG.sonrojada,
+     r:"Desi se sonroja tantito y disimula con el menú. «Directo y sin relleno… así me gusta, amor.»"},
+    {t:"«¿Qué tal el tráfico? Yo casi no llego.»", p:1, img:IMG.sonrisa,
+     r:"Sonríe, amable. «Clásico Monterrey. Siéntate, que apenas empieza lo bueno.»"},
+    {t:"Saco el celular y reviso notificaciones.", p:0, img:IMG.seria,
+     r:"Desi se pone seria y tamborilea la mesa. «¿Vine a una cita o a ver tu pantalla, amor?»"}
+  ]
+},
+{
+  img: IMG.sonrisa,
+  texto: "Llega el mesero. Desi me mira juguetona: «Pide por los dos, si te atreves. Quiero ver si me conoces.»",
+  opciones: [
+    {t:"«Dos cafés normales y ya, sin complicarnos.»", p:1, img:IMG.sonrisa,
+     r:"«Seguro, pero aburridito», dice sonriendo. «Te doy otra oportunidad de lucirte.»"},
+    {t:"«Algo frío y dulce para ti, y compartimos un postre. Tú eliges el postre.»", p:2, img:IMG.risa,
+     r:"Se ríe de verdad. «¡Eso! Me conoces y encima me dejas mandar en el postre, amor.»"},
+    {t:"«Pido lo más caro, para impresionar.»", p:0, img:IMG.seria,
+     r:"Niega con la cabeza. «No me enamoras gastando, amor. Me enamoras poniendo atención.»"}
+  ]
+},
+{
+  img: IMG.encuentro,
+  texto: "Suena una canción que me encanta. Desi ladea la cabeza: «Tú haces música, ¿no? Cuéntame algo de eso, pero sin discurso.»",
+  opciones: [
+    {t:"Le explico media hora de programas, créditos y formatos.", p:0, img:IMG.seria,
+     r:"Bosteza sin disimulo. «Amor, eso fue una clase, no una cita.»"},
+    {t:"«Hago canciones porque a veces siento cosas que no me salen hablando.»", p:2, img:IMG.sonrojada,
+     r:"Se le suaviza la mirada. «Eso sí quiero escucharlo… y que me lo cantes un día, amor.»"},
+    {t:"«Sí, hago música y videos. Es lo mío.»", p:1, img:IMG.sonrisa,
+     r:"Asiente con interés. «Corto, pero se nota que te gusta. Cuéntame más luego.»"}
+  ]
+},
+{
+  img: IMG.sonrisa,
+  texto: "Desi se mancha tantito de espuma y ni cuenta se da. Me mira: «¿Qué? ¿Por qué me ves así?»",
+  opciones: [
+    {t:"«Porque traes un bigote de espuma y te ves adorable.» Se lo señalo riendo.", p:2, img:IMG.risa,
+     r:"Se limpia entre carcajadas. «¡Amor! Pudiste avisarme antes… pero gracias por lo de adorable.»"},
+    {t:"«Nada, nada.» Y cambio de tema.", p:1, img:IMG.encuentro,
+     r:"Entrecierra los ojos, sospechando. «Ajá… algo traes, pero te la dejo pasar.»"},
+    {t:"Le tomo una foto sin preguntar para burlarme luego.", p:0, img:IMG.seria,
+     r:"Se pone seria al instante. «Eso no, amor. Las fotos se piden.»"}
+  ]
+},
+{
+  img: IMG.encuentro,
+  texto: "Al salir empieza a llover. Desi mira el cielo y luego a mí: «¿Y ahora? ¿Corremos, esperamos o te rajas?»",
+  opciones: [
+    {t:"«Esperamos bajo el techo, pero tú pegadita a mí para no mojarte.»", p:2, img:IMG.sonrojada,
+     r:"Se acerca, sonrojada y fingiendo que es solo por la lluvia. «Qué conveniente, amor… pero acepto.»"},
+    {t:"«Corremos al carro, ¡rápido!»", p:1, img:IMG.risa,
+     r:"Corre riéndose y llega empapada. «Divertido, sí. Romántico… tantito menos.»"},
+    {t:"«Cada quien por su lado, mejor otro día.»", p:0, img:IMG.seria,
+     r:"Su sonrisa se apaga. «¿Por un poco de lluvia, amor? Anotado.»"}
+  ]
+},
+{
+  img: IMG.sonrisa,
+  texto: "Pasamos frente a una tiendita. Desi se queda viendo un llavero de corazón rosa y dice: «Está bonito, ¿verdad?»",
+  opciones: [
+    {t:"«Sí, bonito.» Y sigo caminando.", p:1, img:IMG.encuentro,
+     r:"Camina a mi lado, pensativa. «Bonito, sí… en fin.»"},
+    {t:"Compro el ramo más grande y caro de la tienda.", p:0, img:IMG.seria,
+     r:"Mira el ramo, incómoda. «Amor, yo te estaba hablando del llavero. Escúchame.»"},
+    {t:"Entro y le compro justo ese llavero. «Para que te acuerdes de hoy.»", p:2, img:IMG.sonrojada,
+     r:"Lo aprieta en la mano, sonrojada. «Pusiste atención… eso vale más que todo, amor.»"}
+  ]
+},
+{
+  img: IMG.encuentro,
+  texto: "Ya es de noche. Caminando tranquilos, Desi pregunta bajito: «Sé honesto, amor. ¿Qué es lo que más te gusta de mí?»",
+  opciones: [
+    {t:"«Que eres tú: directa, juguetona y con carácter. Contigo no tengo que fingir nada.»", p:2, img:IMG.sonrojada,
+     r:"Se queda callada un segundo, sonrojada. «…Eso no me lo habían dicho así, amor.»"},
+    {t:"«Tu pelo magenta. Se te ve increíble.»", p:1, img:IMG.sonrisa,
+     r:"Sonríe y se acomoda el pelo. «Gracias. Aunque esperaba algo un poquito más profundo.»"},
+    {t:"«Pues… todo, supongo. No sé.»", p:0, img:IMG.seria,
+     r:"Suspira. «'No sé' no enamora a nadie, amor.»"}
+  ]
+},
+{
+  img: IMG.sonrisa,
+  texto: "Llegamos a su puerta. Desi juega con el llavero y me mira a los ojos: «Última oportunidad de hoy, amor. ¿Qué me dices?»",
+  opciones: [
+    {t:"«Bueno, bye.» Y me voy rápido.", p:0, img:IMG.seria,
+     r:"Parpadea, decepcionada. «¿Bye? Así, en seco… ok, amor.»"},
+    {t:"«La pasé bien. ¿Repetimos un día de estos?»", p:1, img:IMG.sonrisa,
+     r:"Sonríe con calma. «Puede ser. Me dejaste con curiosidad, y eso ya es algo.»"},
+    {t:"«Que hoy no quería que se acabara. Mañana te escribo, y la próxima cita la eliges tú.»", p:2, img:IMG.sonrojada,
+     r:"Se sonroja y sonríe sin poder evitarlo. «Trato hecho, amor. Y sí te voy a cobrar ese mensaje.»"}
+  ]
+}
+];
+
+/* Finales según puntos (máximo 16) */
+const FINALES = [
+  {min:13, max:16, img:IMG.final, titulo:"🩷 ¡La enamoraste!",
+   texto:"Desi se queda en la puerta, sonrojada y feliz, con el llavero en la mano. «Ok, amor, lo admito: me ganaste. No con trucos, con atención. Mañana me escribes temprano, ¿eh? Y la próxima cita es oficial.»"},
+  {min:8, max:12, img:IMG.sonrisa, titulo:"✨ Buen comienzo",
+   texto:"Desi sonríe antes de entrar. «No estuvo nada mal, amor. Todavía no me tienes, pero vas por buen camino. Sorpréndeme en la segunda cita y vemos.»"},
+  {min:0, max:7, img:IMG.encuentro, titulo:"🌧️ Hoy no fue",
+   texto:"Desi se despide amable, pero sin chispa. «Gracias por el café, amor. Creo que hoy no conectamos… si un día quieres intentarlo poniendo más atención, ya sabes dónde encontrarme.»"}
+];
+function finalPara(puntos){
+  return FINALES.find(f => puntos >= f.min && puntos <= f.max);
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {IMG, MAX, ESCENAS, FINALES, finalPara};
+}
+
+if (typeof document !== "undefined") {
+  const $ = id => document.getElementById(id);
+  let i = 0, puntos = 0;
+
+  function hud(paso){
+    $("relleno").style.width = (puntos / MAX * 100) + "%";
+    $("puntos").textContent = puntos + "/" + MAX;
+    $("paso").textContent = paso || "";
+  }
+  function mostrar(img, titulo, texto, botones, paso, nota){
+    const foto = $("foto");
+    if (foto.getAttribute("src") !== img) {
+      foto.style.opacity = "0";
+      foto.onload = () => foto.style.opacity = "1";
+      foto.src = img;
+    }
+    $("titulo").textContent = titulo || "";
+    $("texto").textContent = texto;
+    $("nota").textContent = nota || "";
+    hud(paso);
+    const caja = $("opciones"); caja.innerHTML = "";
+    botones.forEach(b => {
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.textContent = b.t;
+      if (b.principal) btn.className = "principal";
+      btn.addEventListener("click", b.fn);
+      caja.appendChild(btn);
+    });
+    window.scrollTo(0, 0);
+  }
+  function inicio(){
+    i = 0; puntos = 0;
+    mostrar(IMG.encuentro, "Enamora a Desi 🩷",
+      "Soy Sando y hoy tengo una cita con Desi. Ocho decisiones, una tarde en Monterrey y una sola meta: ganármela poniendo atención de verdad.",
+      [{t:"Empezar la cita", principal:true, fn:escena}], "",
+      "8 decisiones · 3 finales");
+  }
+  function escena(){
+    const e = ESCENAS[i];
+    mostrar(e.img, "", e.texto,
+      e.opciones.map(o => ({t:o.t, fn:() => reaccion(o)})),
+      (i + 1) + "/8");
+  }
+  function reaccion(o){
+    puntos += o.p;
+    const ultima = i === ESCENAS.length - 1;
+    mostrar(o.img, "", o.r,
+      [{t: ultima ? "Ver el final 🩷" : "Continuar", principal:true,
+        fn: () => { i++; ultima ? final() : escena(); }}],
+      (i + 1) + "/8",
+      o.p === 2 ? "🩷🩷 ¡Le encantó!" : o.p === 1 ? "🩷 Bien" : "💔 Eso no sumó");
+  }
+  function final(){
+    const f = finalPara(puntos);
+    mostrar(f.img, f.titulo, f.texto,
+      [{t:"Jugar otra vez", principal:true, fn:inicio}], "",
+      "Afinidad final: " + puntos + "/" + MAX);
+  }
+  /* Precarga para que las reacciones se sientan instantáneas */
+  Object.values(IMG).forEach(src => { const im = new Image(); im.src = src; });
+  inicio();
+}
+</script>
+</body>
+</html>
